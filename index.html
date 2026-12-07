@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conectar WhatsApp Business</title>
+<style>
+  body { font-family: system-ui, sans-serif; display: grid; place-items: center; min-height: 90vh; margin: 0; color: #111b21; text-align: center; }
+  main { max-width: 32rem; padding: 1rem; }
+  h1 { color: #128c4b; }
+  button { font-size: 1.2rem; padding: .8rem 1.6rem; border: 0; border-radius: 8px; background: #128c4b; color: #fff; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  #msg { font-size: 1.1rem; min-height: 1.5em; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Conectar seu WhatsApp Business</h1>
+  <p>Clique no botão, entre no Facebook e escolha <b>"Conectar seu app WhatsApp Business"</b>. Seu número continua funcionando no celular.</p>
+  <p><button id="go" disabled>Conectar</button></p>
+  <p id="msg" role="status" aria-live="polite">Carregando…</p>
+</main>
+<script>
+// Static page for Meta's Embedded Signup (needs https + JS SDK). It only relays the result to the desktop app on this PC.
+const q = new URLSearchParams(location.search);
+const app = (q.get('app') || '').replace(/\D/g, ''), config = (q.get('config') || '').replace(/\D/g, ''), back = q.get('back') || '';
+const msg = document.getElementById('msg'), go = document.getElementById('go');
+// Only hand the code to the app on this computer, never to another site.
+const backOk = /^http:\/\/(localhost|127\.0\.0\.1):\d+\/fb\/\w+$/.test(back);
+let ids = {}, code = null, sent = false;
+
+function finish() {
+  if (sent || !code) return;
+  sent = true; msg.textContent = 'Pronto! Voltando para o Assistente WhatsApp…';
+  location.href = `${back}?code=${encodeURIComponent(code)}&waba=${encodeURIComponent(ids.waba || '')}&phone=${encodeURIComponent(ids.phone || '')}`;
+}
+
+window.addEventListener('message', e => {
+  if (!/(^|\.)facebook\.com$/.test(new URL(e.origin).hostname)) return;
+  let d; try { d = JSON.parse(e.data); } catch { return; }
+  if (d.type !== 'WA_EMBEDDED_SIGNUP') return;
+  if (/^FINISH/.test(d.event)) { ids = { waba: d.data?.waba_id, phone: d.data?.phone_number_id }; finish(); }
+  else if (d.event === 'CANCEL') msg.textContent = 'Você saiu antes de terminar. Clique em Conectar para tentar de novo.';
+  else if (d.event === 'ERROR') msg.textContent = 'A Meta mostrou um erro: ' + (d.data?.error_message || 'tente de novo.');
+});
+
+if (!app || !config || !backOk) msg.textContent = 'Abra esta página pelo botão do Assistente WhatsApp.';
+else {
+  window.fbAsyncInit = () => {
+    FB.init({ appId: app, autoLogAppEvents: true, xfbml: false, version: 'v26.0' });
+    go.disabled = false; msg.textContent = '';
+  };
+  const s = document.createElement('script');
+  s.src = 'https://connect.facebook.net/pt_BR/sdk.js'; s.async = true; s.defer = true; s.crossOrigin = 'anonymous';
+  document.head.appendChild(s);
+}
+
+go.onclick = () => {
+  msg.textContent = 'Siga os passos na janela do Facebook…';
+  FB.login(r => {
+    if (!r.authResponse?.code) { msg.textContent = 'O login não terminou. Clique em Conectar para tentar de novo.'; return; }
+    code = r.authResponse.code;
+    setTimeout(finish, 3000); // the ids message may arrive after the code; the app can find the number without it
+  }, { config_id: config, response_type: 'code', override_default_response_type: true,
+       extras: { setup: {}, featureType: 'whatsapp_business_app_onboarding', sessionInfoVersion: '3' } });
+};
+</script>
+</body>
+</html>
