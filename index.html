@@ -22,7 +22,9 @@
 </main>
 <script>
 // Static page for Meta's Embedded Signup (needs https + JS SDK). It only relays the result to the desktop app on this PC.
-const q = new URLSearchParams(location.search);
+// Data comes after "#": the page URL itself must stay exactly the one registered at Meta (it is the login's redirect_uri).
+const q = new URLSearchParams(location.hash.slice(1) || location.search);
+history.replaceState(null, '', location.pathname);
 const app = (q.get('app') || '').replace(/\D/g, ''), config = (q.get('config') || '').replace(/\D/g, ''), back = q.get('back') || '';
 const msg = document.getElementById('msg'), go = document.getElementById('go');
 // Only hand the code to the app on this computer, never to another site.
